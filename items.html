@@ -20,7 +20,8 @@
         <button onclick="history.back()" class="btn-icon"><i data-lucide="arrow-left"></i></button>
         <h1 class="text-lg font-bold text-gray-800">รายการของ</h1>
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-1.5">
+        <button onclick="exportCurrentItems()" class="btn-icon" title="ส่งออก Excel (CSV)" style="color:#10B981"><i data-lucide="download"></i></button>
         <a href="scan.html" class="btn-icon" style="color:#FF6B35" title="สแกน QR"><i data-lucide="scan-line"></i></a>
         <a href="add-item.html" class="btn-icon" style="color:#FF6B35" title="เพิ่มของ" id="btn-add"><i data-lucide="plus"></i></a>
       </div>
@@ -79,8 +80,28 @@
       document.getElementById('btn-add').style.display = 'none';
     }
 
-    let currentCategory = '';
+    const params = new URLSearchParams(location.search);
+    let currentCategory = params.get('cat') || '';
     let searchTimeout = null;
+
+    if (params.get('search')) {
+      document.getElementById('search-input').value = params.get('search');
+    }
+    if (currentCategory) {
+      document.querySelectorAll('.tab').forEach(t => {
+        t.classList.toggle('active', t.dataset.cat === currentCategory);
+      });
+    }
+
+    async function exportCurrentItems() {
+      const search = document.getElementById('search-input').value.trim();
+      const res = await API.listItems({ category: currentCategory, search });
+      if (!res.ok || !res.data?.length) { UI.showToast('ไม่มีข้อมูลสำหรับส่งออก', 'warning'); return; }
+      const headers = ['รหัส', 'ชื่อรายการ', 'หมวดหมู่', 'คงเหลือ', 'หน่วย', 'สถานะ'];
+      const rows = res.data.map(i => [i.item_code, i.name, CONFIG.CATEGORY_LABELS[i.category] || i.category, i.qty ?? 0, i.unit || '', CONFIG.STATUS_LABELS[i.status] || i.status || '']);
+      UI.exportCSV(`store-items-${new Date().toISOString().slice(0,10)}.csv`, headers, rows);
+      UI.showToast('ดาวน์โหลดไฟล์ CSV เรียบร้อย', 'success');
+    }
 
     // Tab switching
     document.querySelectorAll('.tab').forEach(tab => {

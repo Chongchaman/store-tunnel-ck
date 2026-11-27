@@ -5,7 +5,7 @@
 
 const _READ_ACTIONS  = ['list_items','get_item','get_alerts','get_dashboard_summary','get_settings','list_workers'];
 const _WRITE_ACTIONS = ['add_item','update_item','delete_item','withdraw','return_rental','restock','assign_asset'];
-const _CACHE_TTL_MS  = 5 * 60 * 1000; // 5 นาที
+const _CACHE_TTL_MS  = 10 * 1000; // 10 วินาที (Cloudflare D1 ตอบสนองไวมาก)
 
 function _cacheKey(action, payload) {
   return `apicache_${action}_${JSON.stringify(payload)}`;

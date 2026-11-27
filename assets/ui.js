@@ -156,42 +156,69 @@ const UI = {
   // ════════════════════════════════════════
   renderItemsTable(itemsList) {
     return `
-    <div class="hidden md:block overflow-x-auto bg-white rounded-2xl border border-gray-100 shadow-sm">
+    <div class="hidden md:block overflow-x-auto bg-white rounded-2xl border border-slate-200 shadow-sm">
       <table class="w-full text-left border-collapse">
         <thead>
-          <tr class="border-b border-gray-100 bg-gray-50 text-xs font-bold text-gray-400 uppercase">
-            <th class="px-6 py-4">รหัส</th>
-            <th class="px-6 py-4">ชื่อ</th>
-            <th class="px-6 py-4">หมวดหมู่</th>
-            <th class="px-6 py-4">จำนวนคงเหลือ</th>
-            <th class="px-6 py-4">สถานะ</th>
-            <th class="px-6 py-4 text-right">การจัดการ</th>
+          <tr class="border-b border-slate-200 bg-slate-50/80 text-xs font-bold text-slate-500 uppercase tracking-wider">
+            <th class="px-5 py-3.5">รหัส</th>
+            <th class="px-5 py-3.5">รายการสินค้า</th>
+            <th class="px-5 py-3.5">หมวดหมู่</th>
+            <th class="px-5 py-3.5">คงเหลือ</th>
+            <th class="px-5 py-3.5">สถานะ</th>
+            <th class="px-5 py-3.5 text-right">จัดการ</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-gray-100 text-sm text-gray-700">
+        <tbody class="divide-y divide-slate-100 text-sm text-slate-700">
           ${itemsList.map(item => {
             const catLabel = CONFIG.CATEGORY_LABELS[item.category] || item.category;
             const catColor = CONFIG.CATEGORY_COLORS[item.category] || '#6B7280';
-            const statusHtml = item.status ? UI.renderBadge(item.status) : '-';
-            const qtyText = item.qty !== undefined ? `${item.qty} ${item.unit || ''}` : '-';
+            const statusHtml = item.status ? UI.renderBadge(item.status) : '<span class="text-slate-300">-</span>';
+            const isLow = ['consumable', 'gas'].includes(item.category) && Number(item.qty) <= (Number(item.reorder_point) || 5);
+            const qtyHtml = item.qty !== undefined
+              ? `<span class="font-bold ${isLow ? 'text-red-600' : 'text-slate-800'}">${UI.formatNumber(item.qty)}</span> <span class="text-xs text-slate-400">${item.unit || ''}</span>`
+              : '-';
 
             return `
-            <tr class="hover:bg-gray-50 transition-colors">
-              <td class="px-6 py-4 font-mono text-xs text-gray-500">${item.item_code}</td>
-              <td class="px-6 py-4 font-semibold text-gray-800">${item.name}</td>
-              <td class="px-6 py-4">
+            <tr class="hover:bg-orange-50/40 transition-colors">
+              <td class="px-5 py-3.5 font-mono text-xs font-semibold text-slate-500">${item.item_code}</td>
+              <td class="px-5 py-3.5">
+                <div class="flex items-center gap-3">
+                  <div class="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center overflow-hidden flex-shrink-0">
+                    ${item.photo_url ? `<img src="${item.photo_url}" class="w-full h-full object-cover" loading="lazy">` : `<i data-lucide="${CONFIG.CATEGORY_ICONS[item.category] || 'package'}" class="w-4 h-4 text-slate-400"></i>`}
+                  </div>
+                  <span class="font-semibold text-slate-900">${item.name}</span>
+                </div>
+              </td>
+              <td class="px-5 py-3.5">
                 <span class="cat-badge" style="background:${catColor}15;color:${catColor}">${catLabel}</span>
               </td>
-              <td class="px-6 py-4 font-medium">${qtyText}</td>
-              <td class="px-6 py-4">${statusHtml}</td>
-              <td class="px-6 py-4 text-right">
-                <a href="item-detail.html?code=${encodeURIComponent(item.item_code)}" class="text-primary hover:text-primary-dark font-bold">ดูรายละเอียด →</a>
+              <td class="px-5 py-3.5">${qtyHtml}</td>
+              <td class="px-5 py-3.5">${statusHtml}</td>
+              <td class="px-5 py-3.5 text-right">
+                <a href="item-detail.html?code=${encodeURIComponent(item.item_code)}" class="inline-flex items-center gap-1 text-xs font-bold text-orange-600 hover:text-orange-700 bg-orange-50 hover:bg-orange-100 px-3 py-1.5 rounded-lg transition-colors">รายละเอียด →</a>
               </td>
             </tr>`;
           }).join('')}
         </tbody>
       </table>
     </div>`;
+  },
+
+  // ════════════════════════════════════════
+  // Export CSV (เปิดใน Excel รองรับภาษาไทย)
+  // ════════════════════════════════════════
+  exportCSV(filename, headers, rows) {
+    const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const csv = '\uFEFF' + [headers.map(esc).join(','), ...rows.map(r => r.map(esc).join(','))].join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
   },
 
   // ════════════════════════════════════════
@@ -244,26 +271,40 @@ const UI = {
   },
 
   // ════════════════════════════════════════
-  // Desktop Sidebar
+  // Desktop Sidebar (Dark Slate Pro)
   // ════════════════════════════════════════
   renderDesktopSidebar(activePage = '') {
-    const items = CONFIG.NAV_ITEMS;
     const user = Auth.getUser();
-    
+    const role = user?.role || 'Worker';
+    const links = [
+      { id: 'home',     icon: 'layout-dashboard', label: 'หน้าหลัก',       href: 'dashboard.html',    roles: ['Admin','Store','Worker'] },
+      { id: 'items',    icon: 'package',          label: 'รายการของทั้งหมด', href: 'items.html',       roles: ['Admin','Store','Worker'] },
+      { id: 'scan',     icon: 'scan-line',        label: 'สแกน QR / บาร์โค้ด', href: 'scan.html',      roles: ['Admin','Store','Worker'] },
+      { id: 'withdraw', icon: 'package-minus',    label: 'เบิกของ / จ่ายของ', href: 'withdraw.html',   roles: ['Admin','Store'] },
+      { id: 'return',   icon: 'package-plus',     label: 'รับคืนของ',      href: 'return.html',       roles: ['Admin','Store'] },
+      { id: 'history',  icon: 'history',          label: 'ประวัติเคลื่อนไหว', href: 'transactions.html', roles: ['Admin','Store','Worker'] },
+      { id: 'alerts',   icon: 'bell-ring',        label: 'การแจ้งเตือน',   href: 'alerts.html',       roles: ['Admin','Store'] },
+      { id: 'reports',  icon: 'file-bar-chart',   label: 'รายงานสรุป',     href: 'reports.html',      roles: ['Admin','Store'] },
+      { id: 'users',    icon: 'users',            label: 'จัดการผู้ใช้',    href: 'users.html',        roles: ['Admin'] },
+      { id: 'profile',  icon: 'settings',         label: 'ตั้งค่าระบบ',     href: 'settings.html',     roles: ['Admin'] },
+    ].filter(l => l.roles.includes(role));
+
+    const initials = (user?.full_name || user?.username || 'U').trim().slice(0, 2).toUpperCase();
+
     let html = `
     <aside class="desktop-sidebar">
-      <div style="display:flex;align-items:center;gap:10px;margin-bottom:32px;padding-left:8px">
-        <div style="width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#FF6B35,#E55A2B);display:flex;align-items:center;justify-content:center">
+      <div style="display:flex;align-items:center;gap:11px;margin-bottom:24px;padding:4px 8px">
+        <div style="width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,#FF6B35,#EA580C);display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(234,88,12,0.35);flex-shrink:0">
           <i data-lucide="hard-hat" style="width:20px;height:20px;color:#fff"></i>
         </div>
-        <div>
-          <h2 style="font-size:14px;font-weight:700;color:#1F2937;line-height:1.2">STORE TUNNEL CK</h2>
-          <span style="font-size:11px;color:#9CA3AF">${user ? user.role : ''}</span>
+        <div style="min-width:0">
+          <h2 style="font-size:14px;font-weight:800;color:#F8FAFC;line-height:1.2;letter-spacing:0.3px">STORE TUNNEL CK</h2>
+          <span style="font-size:11px;color:#94A3B8">MRT Purple Line Store</span>
         </div>
       </div>
-      <div style="flex:1">`;
+      <div style="flex:1;overflow-y:auto;padding-right:2px">`;
 
-    items.forEach(item => {
+    links.forEach(item => {
       const isActive = activePage === item.id;
       html += `
         <a href="${item.href}" class="sidebar-link ${isActive ? 'active' : ''}" title="${item.label}">
@@ -274,13 +315,16 @@ const UI = {
 
     html += `
       </div>
-      <div style="border-top:1px solid #F3F4F6;padding-top:16px;margin-top:auto">
-        <div style="display:flex;align-items:center;justify-content:between;gap:10px;padding:0 8px">
+      <div style="border-top:1px solid rgba(255,255,255,0.08);padding-top:14px;margin-top:12px">
+        <div style="display:flex;align-items:center;gap:10px;padding:8px;border-radius:12px;background:rgba(255,255,255,0.04)">
+          <div style="width:34px;height:34px;border-radius:10px;background:#1E293B;color:#FF8F66;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0">${initials}</div>
           <div style="min-width:0;flex:1">
-            <p style="font-size:12px;font-weight:600;color:#374151;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${user ? user.full_name : ''}</p>
-            <p style="font-size:10px;color:#9CA3AF">${user ? '@'+user.username : ''}</p>
+            <p style="font-size:12.5px;font-weight:600;color:#F8FAFC;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${user ? user.full_name : ''}</p>
+            <p style="font-size:10.5px;color:#94A3B8">${user ? user.role : ''}</p>
           </div>
-          <button onclick="Auth.logout()" class="btn-icon" title="ออกจากระบบ" style="width:32px;height:32px"><i data-lucide="log-out" style="width:16px;height:16px"></i></button>
+          <button onclick="Auth.logout()" title="ออกจากระบบ" style="width:30px;height:30px;border-radius:8px;border:none;background:rgba(239,68,68,0.12);color:#F87171;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0">
+            <i data-lucide="log-out" style="width:15px;height:15px"></i>
+          </button>
         </div>
       </div>
     </aside>`;

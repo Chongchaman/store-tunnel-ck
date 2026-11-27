@@ -21,12 +21,12 @@ const App = {
 
     const d = res.data;
 
-    // render summary cards
+    // render summary cards (clickable to filter items)
     summaryGrid.innerHTML = `
-      ${this.summaryCard('ของเช่า', d.summary?.rental_total || 0, 'package-check', CONFIG.CATEGORY_COLORS.rental)}
-      ${this.summaryCard('ทรัพย์สิน', d.summary?.asset_total || 0, 'hard-hat', CONFIG.CATEGORY_COLORS.asset)}
-      ${this.summaryCard('สิ้นเปลือง', d.summary?.consumable_types || 0, 'boxes', CONFIG.CATEGORY_COLORS.consumable)}
-      ${this.summaryCard('ถังแก๊ส/ลม', d.summary?.gas_total || 0, 'cylinder', CONFIG.CATEGORY_COLORS.gas)}
+      ${this.summaryCard('ของเช่า', d.summary?.rental_total || 0, 'package-check', CONFIG.CATEGORY_COLORS.rental, 'items.html?cat=rental')}
+      ${this.summaryCard('ทรัพย์สิน', d.summary?.asset_total || 0, 'hard-hat', CONFIG.CATEGORY_COLORS.asset, 'items.html?cat=asset')}
+      ${this.summaryCard('สิ้นเปลือง', d.summary?.consumable_types || 0, 'boxes', CONFIG.CATEGORY_COLORS.consumable, 'items.html?cat=consumable')}
+      ${this.summaryCard('ถังแก๊ส/ลม', d.summary?.gas_total || 0, 'cylinder', CONFIG.CATEGORY_COLORS.gas, 'items.html?cat=gas')}
     `;
     lucide.createIcons();
 
@@ -38,9 +38,9 @@ const App = {
     }
   },
 
-  summaryCard(label, count, icon, color) {
+  summaryCard(label, count, icon, color, href = 'items.html') {
     return `
-    <div class="summary-card" style="border-left:4px solid ${color}">
+    <a href="${href}" class="summary-card" style="border-top:3px solid ${color}">
       <div class="summary-icon" style="background:${color}15;color:${color}">
         <i data-lucide="${icon}"></i>
       </div>
@@ -48,7 +48,7 @@ const App = {
         <span class="summary-count">${UI.formatNumber(count)}</span>
         <span class="summary-label">${label}</span>
       </div>
-    </div>`;
+    </a>`;
   },
 
   renderAlerts(container, alerts) {
