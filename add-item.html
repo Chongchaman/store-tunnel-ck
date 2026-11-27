@@ -59,8 +59,18 @@
         <input type="text" id="unit" class="form-input" placeholder="เช่น ตัว, เส้น, ชุด, ถัง">
       </div>
       <div class="form-group">
-        <label for="photo_url">URL รูปภาพ (ถ้ามี)</label>
-        <input type="url" id="photo_url" class="form-input" placeholder="https://...">
+        <label for="photo_url">รูปภาพสินค้า (ถ่ายรูป / เลือกรูป — ย่อขนาดอัตโนมัติไม่เปลืองพื้นที่)</label>
+        <div class="flex items-center gap-3 mb-2">
+          <img id="photo-preview" src="" alt="" class="w-16 h-16 rounded-xl object-cover border border-slate-200 bg-slate-50 hidden">
+          <div class="flex-1 flex flex-wrap gap-2">
+            <label class="btn btn-secondary text-xs py-2 px-3 cursor-pointer">
+              <i data-lucide="camera"></i> ถ่ายรูป / เลือกรูป
+              <input type="file" id="photo-file" accept="image/*" capture="environment" class="hidden">
+            </label>
+            <button type="button" id="btn-clear-photo" class="btn btn-ghost text-xs py-2 px-2 text-red-500 hidden" onclick="clearPhoto()">ลบรูป</button>
+          </div>
+        </div>
+        <input type="text" id="photo_url" class="form-input text-xs" placeholder="https://... หรือ assets/img/...">
       </div>
       <div class="form-group">
         <label for="barcode_value">ค่า Barcode/QR (ถ้าต่างจากรหัส)</label>
@@ -137,6 +147,49 @@
   <script>
     if (!Auth.requireAuth(['Admin', 'Store'])) throw new Error('Unauthorized');
 
+    function updatePhotoPreview(val) {
+      const img = document.getElementById('photo-preview');
+      const clr = document.getElementById('btn-clear-photo');
+      if (val) {
+        img.src = val;
+        img.classList.remove('hidden');
+        clr.classList.remove('hidden');
+      } else {
+        img.src = '';
+        img.classList.add('hidden');
+        clr.classList.add('hidden');
+      }
+    }
+    function clearPhoto() {
+      document.getElementById('photo_url').value = '';
+      document.getElementById('photo-file').value = '';
+      updatePhotoPreview('');
+    }
+    document.getElementById('photo_url').addEventListener('input', (e) => updatePhotoPreview(e.target.value.trim()));
+    document.getElementById('photo-file').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 360;
+          let w = img.width, h = img.height;
+          if (w > h && w > maxDim) { h = Math.round(h * maxDim / w); w = maxDim; }
+          else if (h >= w && h > maxDim) { w = Math.round(w * maxDim / h); h = maxDim; }
+          const canvas = document.createElement('canvas');
+          canvas.width = w; canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL('image/webp', 0.78);
+          document.getElementById('photo_url').value = dataUrl;
+          updatePhotoPreview(dataUrl);
+          UI.showToast(`ย่อรูปอัตโนมัติสำเร็จ (${Math.round(dataUrl.length / 1024)} KB)`, 'success');
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
     // ── Edit mode check ──
     const editCode = App.getParam('edit');
     let isEditMode = !!editCode;
@@ -154,6 +207,7 @@
           document.getElementById('name').value = d.name || '';
           document.getElementById('unit').value = d.unit || '';
           document.getElementById('photo_url').value = d.photo_url || '';
+          updatePhotoPreview(d.photo_url || '');
           document.getElementById('barcode_value').value = d.barcode_value || '';
           // set category & show fields
           switchCategory(d.category);
