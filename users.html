@@ -78,24 +78,29 @@
       }
 
       const roleColors = { Admin:'#EF4444', Store:'#3B82F6', Worker:'#10B981' };
-      container.innerHTML = res.data.map(u => `
-        <div class="bg-white rounded-xl p-4 flex items-center justify-between ${!u.active ? 'opacity-50' : ''}">
+      container.innerHTML = res.data.map(u => {
+        const isActive = u.active === true || u.active === 'TRUE' || u.active === 'true' || u.active === '1';
+        return `
+        <div class="bg-white rounded-xl p-4 flex items-center justify-between border border-slate-200 ${!isActive ? 'opacity-50' : ''}">
           <div class="flex items-center gap-3">
             <div class="w-10 h-10 rounded-full flex items-center justify-center text-white font-bold text-sm" style="background:${roleColors[u.role] || '#6B7280'}">
               ${(u.full_name || u.username).charAt(0).toUpperCase()}
             </div>
             <div>
-              <p class="font-semibold text-gray-800 text-sm">${u.full_name} ${!u.active ? '<span class="text-xs text-gray-400">(ปิดใช้งาน)</span>' : ''}</p>
+              <p class="font-semibold text-gray-800 text-sm">${u.full_name} ${!isActive ? '<span class="text-xs text-red-500">(ปิดใช้งาน)</span>' : ''}</p>
               <p class="text-xs text-gray-400">@${u.username} · ${u.role} · ${u.phone || '-'}</p>
             </div>
           </div>
           <div class="flex gap-1">
             <button class="btn-icon" onclick="editUser('${u.id}')" title="แก้ไข"><i data-lucide="edit-3" class="w-4 h-4"></i></button>
             <button class="btn-icon" onclick="resetPw('${u.id}','${u.username}')" title="รีเซ็ตรหัสผ่าน"><i data-lucide="key" class="w-4 h-4"></i></button>
-            ${u.active ? `<button class="btn-icon text-red-400" onclick="deactivateUser('${u.id}','${u.username}')" title="ปิดใช้งาน"><i data-lucide="user-x" class="w-4 h-4"></i></button>` : ''}
+            ${isActive
+              ? `<button class="btn-icon text-amber-500" onclick="toggleUserActive('${u.id}','${u.username}', false)" title="ปิดใช้งาน"><i data-lucide="user-x" class="w-4 h-4"></i></button>`
+              : `<button class="btn-icon text-emerald-500" onclick="toggleUserActive('${u.id}','${u.username}', true)" title="เปิดใช้งาน"><i data-lucide="user-check" class="w-4 h-4"></i></button>`}
+            <button class="btn-icon text-red-500" onclick="deleteUser('${u.id}','${u.username}')" title="ลบผู้ใช้ถาวร"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
           </div>
-        </div>
-      `).join('');
+        </div>`;
+      }).join('');
       lucide.createIcons();
     }
 
@@ -169,12 +174,21 @@
       }, 'รีเซ็ต');
     }
 
-    async function deactivateUser(userId, username) {
-      UI.showModal('ปิดใช้งาน', `ต้องการปิดใช้งาน @${username} หรือไม่?`, async () => {
-        const res = await API.updateUser(userId, { active: false });
-        if (res.ok) { UI.showToast('ปิดใช้งานสำเร็จ', 'success'); loadUsers(); }
+    async function toggleUserActive(userId, username, enable) {
+      const label = enable ? 'เปิดใช้งาน' : 'ปิดใช้งาน';
+      UI.showModal(label, `ต้องการ${label} @${username} หรือไม่?`, async () => {
+        const res = await API.updateUser(userId, { active: enable });
+        if (res.ok) { UI.showToast(`${label}สำเร็จ`, 'success'); loadUsers(); }
         else UI.showToast(res.error || 'ไม่สำเร็จ', 'error');
-      });
+      }, label);
+    }
+
+    async function deleteUser(userId, username) {
+      UI.showModal('ลบผู้ใช้ถาวร', `ต้องการลบ @${username} ออกจากระบบถาวรหรือไม่?`, async () => {
+        const res = await API.deleteUser(userId);
+        if (res.ok) { UI.showToast('ลบผู้ใช้สำเร็จ', 'success'); loadUsers(); }
+        else UI.showToast(res.error || 'ลบไม่สำเร็จ', 'error');
+      }, 'ลบถาวร');
     }
 
     UI.initPage('profile');

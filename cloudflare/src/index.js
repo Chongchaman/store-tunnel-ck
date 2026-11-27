@@ -94,6 +94,7 @@ export default {
         case 'list_users':            return ok(await listUsers(db));
         case 'add_user':              return ok(await addUser(db, payload));
         case 'update_user':           return ok(await updateUser(db, payload));
+        case 'delete_user':           return ok(await deleteUserFn(db, payload.user_id, currentUser));
         case 'get_settings':          return ok(await getSettings(db));
         case 'update_settings':       return ok(await updateSettings(db, payload));
         case 'list_workers':          return ok(await listWorkers(db));
@@ -372,8 +373,11 @@ async function getWorkerHoldings(db) {
 }
 
 async function listUsers(db) {
-  const { results } = await db.prepare('SELECT id, username, full_name, role, active FROM users').all();
-  return results;
+  const { results } = await db.prepare('SELECT id, username, full_name, role, phone, active FROM users').all();
+  return results.map(u => ({
+    ...u,
+    active: u.active === true || u.active === 'TRUE' || u.active === 'true' || u.active === '1',
+  }));
 }
 
 async function addUser(db, data) {
@@ -396,12 +400,24 @@ async function updateUser(db, data) {
   for (const key of allowed) {
     if (data[key] !== undefined) {
       sets.push(`${key} = ?`);
-      binds.push(data[key]);
+      if (key === 'active') {
+        const isTrue = data[key] === true || data[key] === 'TRUE' || data[key] === 'true' || data[key] === '1';
+        binds.push(isTrue ? 'TRUE' : 'FALSE');
+      } else {
+        binds.push(data[key]);
+      }
     }
   }
   if (!sets.length) return { success: true };
   binds.push(user.id);
   await db.prepare(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`).bind(...binds).run();
+  return { success: true };
+}
+
+async function deleteUserFn(db, userId, currentUser) {
+  if (currentUser.role !== 'Admin') throw new Error('Permission denied');
+  if (String(currentUser.id) === String(userId)) throw new Error('ไม่สามารถลบบัญชีที่กำลังใช้งานอยู่ได้');
+  await db.prepare('DELETE FROM users WHERE id = ?').bind(String(userId)).run();
   return { success: true };
 }
 

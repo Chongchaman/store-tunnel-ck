@@ -4,7 +4,7 @@
 // ============================================================
 
 const _READ_ACTIONS  = ['list_items','get_item','get_alerts','get_dashboard_summary','get_settings','list_workers'];
-const _WRITE_ACTIONS = ['add_item','update_item','delete_item','withdraw','withdraw_batch','return_rental','restock','assign_asset'];
+const _WRITE_ACTIONS = ['add_item','update_item','delete_item','withdraw','withdraw_batch','return_rental','restock','assign_asset','add_user','update_user','delete_user'];
 const _CACHE_TTL_MS  = 10 * 1000; // 10 วินาที (Cloudflare D1 ตอบสนองไวมาก)
 
 function _cacheKey(action, payload) {
@@ -117,6 +117,7 @@ const API = {
   listUsers()                    { return this.call('list_users', {}); },
   addUser(d)                     { return this.call('add_user', d); },
   updateUser(id, d)              { return this.call('update_user', { user_id: id, ...d }); },
+  deleteUser(id)                 { return this.call('delete_user', { user_id: id }); },
   resetPassword(id, pw)          { return this.call('reset_password', { user_id: id, new_password: pw }); },
   getSettings()                  { return this.call('get_settings', {}); },
   updateSettings(s)              { return this.call('update_settings', s); },
