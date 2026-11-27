@@ -22,15 +22,25 @@
   </header>
 
   <main class="px-4 py-4 max-w-lg mx-auto">
+    <!-- POS Barcode Gun Input -->
+    <div class="bg-slate-900 text-white rounded-2xl p-4 mb-4 shadow-md">
+      <label class="text-xs font-bold text-orange-400 mb-1.5 flex items-center gap-1.5">
+        <i data-lucide="barcode" class="w-4 h-4"></i> โหมดปืนยิงบาร์โค้ด (POS) — ยิงแล้วกด Enter เพิ่มลงตะกร้าทันที
+      </label>
+      <div class="flex gap-2">
+        <input type="text" id="pos-barcode" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white placeholder-slate-400 text-sm outline-none focus:border-orange-500" placeholder="ยิงบาร์โค้ด หรือพิมพ์รหัสแล้วกด Enter..." autocomplete="off" autofocus>
+        <a href="scan.html?return=withdraw" class="btn btn-primary flex-shrink-0" title="เปิดกล้องมือถือ"><i data-lucide="camera"></i></a>
+      </div>
+    </div>
+
     <!-- Item Selector -->
-    <div class="bg-white rounded-2xl p-4 mb-4 shadow-sm">
+    <div class="bg-white rounded-2xl p-4 mb-4 shadow-sm border border-slate-200">
       <label class="text-sm font-bold text-gray-600 mb-2 block">ค้นหารายการเพื่อเบิก</label>
       <div class="flex gap-2">
         <div class="search-box flex-1">
           <i data-lucide="search" class="search-icon"></i>
           <input type="text" id="item-search" placeholder="พิมพ์รหัสหรือชื่อ..." autocomplete="off">
         </div>
-        <a href="scan.html?return=withdraw" class="btn btn-secondary" title="สแกน QR"><i data-lucide="scan-line"></i></a>
       </div>
       <div id="search-results" class="mt-2 max-h-48 overflow-y-auto" style="display:none"></div>
     </div>
@@ -216,6 +226,79 @@
       lucide.createIcons();
     }
 
+    // ── POS Barcode Gun Handler ──
+    document.getElementById('pos-barcode').addEventListener('keydown', async (e) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      const input = e.target;
+      const code = input.value.trim();
+      input.value = '';
+      if (!code) return;
+
+      const existing = cart.find(i => String(i.item_code) === code || String(i.barcode_value) === code);
+      if (existing) {
+        if (existing.category !== 'asset') {
+          if ((existing.withdrawQty + 1) <= (existing.qty || 0)) {
+            existing.withdrawQty += 1;
+            renderCart();
+            UI.playBeep(true);
+            UI.showToast(`+1 ${existing.name} (รวม ${existing.withdrawQty})`, 'success', 1500);
+          } else {
+            UI.playBeep(false);
+            UI.showToast(`สต็อก ${existing.name} ไม่พอ`, 'warning');
+          }
+        } else {
+          UI.playBeep(false);
+          UI.showToast('ทรัพย์สินนี้อยู่ในรายการแล้ว', 'info');
+        }
+        return;
+      }
+
+      const res = await API.lookupBarcode(code);
+      if (res.ok && res.data) {
+        UI.playBeep(true);
+        selectItemObj(res.data);
+      } else {
+        UI.playBeep(false);
+        UI.showToast(`ไม่พบรหัส "${code}"`, 'error');
+      }
+      input.focus();
+    });
+
+    function printWithdrawSlip(itemsSnap, forWhom, jobRef, notes) {
+      const user = Auth.getUser();
+      const dt = new Date().toLocaleString('th-TH');
+      const rowsHtml = itemsSnap.map((i, idx) => `
+        <tr>
+          <td style="padding:8px;border:1px solid #cbd5e1;text-align:center">${idx + 1}</td>
+          <td style="padding:8px;border:1px solid #cbd5e1;font-family:monospace">${i.item_code}</td>
+          <td style="padding:8px;border:1px solid #cbd5e1">${i.name}</td>
+          <td style="padding:8px;border:1px solid #cbd5e1;text-align:center;font-weight:bold">${i.category === 'asset' ? 1 : i.withdrawQty} ${i.unit || ''}</td>
+        </tr>`).join('');
+      const w = window.open('', '_blank', 'width=800,height=700');
+      w.document.write(`<!DOCTYPE html><html lang="th"><head><meta charset="UTF-8"><title>ใบเบิกของ — STORE TUNNEL CK</title>
+        <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
+        <style>body{font-family:'IBM Plex Sans Thai',sans-serif;padding:28px;color:#0f172a}table{width:100%;border-collapse:collapse;margin:18px 0}</style></head>
+        <body>
+          <h2 style="margin:0">STORE TUNNEL CK — ใบเบิกวัสดุ/อุปกรณ์</h2>
+          <p style="color:#64748b;margin:4px 0 16px;font-size:13px">วันที่: ${dt} | ผู้จ่ายของ: ${user?.full_name || '-'}</p>
+          <p style="font-size:14px"><strong>ผู้รับ/ช่าง:</strong> ${forWhom} &nbsp;&nbsp; <strong>งาน (Job Ref):</strong> ${jobRef || '-'}</p>
+          ${notes ? `<p style="font-size:13px;color:#475569"><strong>หมายเหตุ:</strong> ${notes}</p>` : ''}
+          <table><thead><tr style="background:#f1f5f9">
+            <th style="padding:8px;border:1px solid #cbd5e1;width:45px">#</th>
+            <th style="padding:8px;border:1px solid #cbd5e1">รหัส</th>
+            <th style="padding:8px;border:1px solid #cbd5e1">รายการ</th>
+            <th style="padding:8px;border:1px solid #cbd5e1;width:110px">จำนวน</th>
+          </tr></thead><tbody>${rowsHtml}</tbody></table>
+          <div style="display:flex;justify-content:space-between;margin-top:48px;font-size:13px;text-align:center">
+            <div style="width:40%">_____________________________<br>ผู้เบิก (${forWhom})</div>
+            <div style="width:40%">_____________________________<br>ผู้จ่ายสโตร์ (${user?.full_name || ''})</div>
+          </div>
+          <script>window.onload=()=>{window.print();}<\/script>
+        </body></html>`);
+      w.document.close();
+    }
+
     // ── Submit withdraw ──
     document.getElementById('withdraw-form').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -239,17 +322,24 @@
       UI.setBtnLoading(btn, true);
 
       // Prepare payload
+      const itemsSnapshot = cart.map(i => ({ ...i }));
       const itemsPayload = cart.map(i => ({ item_code: i.item_code, qty: i.category === 'asset' ? 1 : i.withdrawQty }));
 
       const res = await API.withdrawBatch(itemsPayload, forWhom, jobRef, notes);
       UI.setBtnLoading(btn, false);
 
       if (res.ok) {
-        UI.showToast(`เบิกของสำเร็จ ${cart.length} รายการ`, 'success');
+        UI.showToast(`เบิกของสำเร็จ ${itemsSnapshot.length} รายการ`, 'success');
         cart = [];
         renderCart();
         document.getElementById('w_notes').value = '';
-        setTimeout(() => window.location.href = 'items.html', 1200);
+        UI.showModal(
+          'เบิกของสำเร็จ ✅',
+          `บันทึกการเบิก ${itemsSnapshot.length} รายการให้ "${forWhom}" แล้ว ต้องการพิมพ์ใบเบิกหรือไม่?`,
+          () => printWithdrawSlip(itemsSnapshot, forWhom, jobRef, notes),
+          'พิมพ์ใบเบิก',
+          'ปิด'
+        );
       } else {
         UI.showToast(res.error || 'เบิกไม่สำเร็จ', 'error');
       }

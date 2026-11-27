@@ -9,6 +9,7 @@
   <script>tailwind.config={theme:{extend:{colors:{primary:{DEFAULT:'#FF6B35',dark:'#E55A2B',light:'#FF8F66','50':'#FFF3ED'},secondary:{DEFAULT:'#1E40AF',light:'#3B82F6'}},fontFamily:{sans:['"IBM Plex Sans Thai"','sans-serif']}}}}</script>
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/dayjs@1/dayjs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <link rel="stylesheet" href="assets/styles.css">
 </head>
 <body class="bg-gray-50 font-sans pb-20">
@@ -21,6 +22,7 @@
         <h1 class="text-lg font-bold text-gray-800">รายการของ</h1>
       </div>
       <div class="flex items-center gap-1.5">
+        <button onclick="printQRStickers()" class="btn-icon" title="พิมพ์สติกเกอร์ QR (A4)" style="color:#0F172A"><i data-lucide="printer"></i></button>
         <button onclick="exportCurrentItems()" class="btn-icon" title="ส่งออก Excel (CSV)" style="color:#10B981"><i data-lucide="download"></i></button>
         <a href="scan.html" class="btn-icon" style="color:#FF6B35" title="สแกน QR"><i data-lucide="scan-line"></i></a>
         <a href="add-item.html" class="btn-icon" style="color:#FF6B35" title="เพิ่มของ" id="btn-add"><i data-lucide="plus"></i></a>
@@ -101,6 +103,43 @@
       const rows = res.data.map(i => [i.item_code, i.name, CONFIG.CATEGORY_LABELS[i.category] || i.category, i.qty ?? 0, i.unit || '', CONFIG.STATUS_LABELS[i.status] || i.status || '']);
       UI.exportCSV(`store-items-${new Date().toISOString().slice(0,10)}.csv`, headers, rows);
       UI.showToast('ดาวน์โหลดไฟล์ CSV เรียบร้อย', 'success');
+    }
+
+    async function printQRStickers() {
+      const search = document.getElementById('search-input').value.trim();
+      const res = await API.listItems({ category: currentCategory, search });
+      if (!res.ok || !res.data?.length) { UI.showToast('ไม่มีรายการสำหรับพิมพ์ QR', 'warning'); return; }
+      const list = res.data.slice(0, 48); // จำกัดหน้าละไม่เกิน 48 ดวงเพื่อความเร็ว
+      const w = window.open('', '_blank', 'width=900,height=750');
+      w.document.write(`<!DOCTYPE html><html lang="th"><head><meta charset="UTF-8"><title>สติกเกอร์ QR — STORE TUNNEL CK</title>
+        <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
+        <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"><\/script>
+        <style>
+          body{font-family:'IBM Plex Sans Thai',sans-serif;padding:16px;color:#0f172a}
+          .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+          .tag{border:1px dashed #94a3b8;border-radius:8px;padding:8px;text-align:center;page-break-inside:avoid}
+          .qr{display:flex;justify-content:center;margin:4px 0}
+          .code{font-family:monospace;font-size:11px;font-weight:700}
+          .name{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+          @media print{.no-print{display:none}}
+        </style></head>
+        <body>
+          <div class="no-print" style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center">
+            <strong>สติกเกอร์ QR (${list.length} รายการ)</strong>
+            <button onclick="window.print()" style="padding:8px 16px;background:#FF6B35;color:#fff;border:none;border-radius:8px;font-weight:bold;cursor:pointer">พิมพ์หน้านี้ (A4)</button>
+          </div>
+          <div class="grid">
+            ${list.map((it, idx) => `<div class="tag"><div class="qr" id="qr-${idx}"></div><div class="code">${it.item_code}</div><div class="name">${it.name}</div></div>`).join('')}
+          </div>
+          <script>
+            const codes = ${JSON.stringify(list.map(i => String(i.item_code)))};
+            window.onload = () => {
+              codes.forEach((c, idx) => new QRCode(document.getElementById('qr-' + idx), { text: c, width: 76, height: 76 }));
+              setTimeout(() => window.print(), 400);
+            };
+          <\/script>
+        </body></html>`);
+      w.document.close();
     }
 
     // Tab switching

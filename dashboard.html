@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#FF6B35">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
   <title>หน้าหลัก — STORE TUNNEL CK</title>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
@@ -74,6 +77,20 @@
             <i data-lucide="zap" class="w-4 h-4 text-primary"></i> เมนูด่วน
           </h2>
           <div class="grid grid-cols-4 gap-3" id="actions-grid"></div>
+        </section>
+
+        <!-- Top Withdrawn Analytics -->
+        <section class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-bold text-slate-700 flex items-center gap-1.5">
+              <i data-lucide="trending-up" class="w-4 h-4 text-primary"></i> 5 อันดับเบิกใช้งานบ่อย
+            </h2>
+            <a href="reports.html" class="text-xs text-primary font-semibold">ดูรายงาน →</a>
+          </div>
+          <div id="top-items-chart" class="space-y-2.5 text-xs text-slate-500">
+            <div class="animate-pulse h-4 bg-slate-100 rounded w-3/4"></div>
+            <div class="animate-pulse h-4 bg-slate-100 rounded w-1/2"></div>
+          </div>
         </section>
       </div>
 
@@ -151,15 +168,16 @@
     // Load data
     App.loadDashboard();
 
-    // Load recent transactions (แสดงแค่ 5 รายการล่าสุด)
+    // Load recent transactions (แสดงแค่ 5 รายการล่าสุด) & Top-5 analytics
     (async () => {
-      const txRes = await API.listTransactions({ limit: 5 });
+      const txRes = await API.listTransactions({ limit: 100 });
+      const allTx = (txRes.ok && txRes.data) ? txRes.data : [];
       const container = document.getElementById('recent-tx');
-      const items = (txRes.ok && txRes.data) ? txRes.data.slice(0, 5) : [];
+      const items = allTx.slice(0, 5);
       if (items.length > 0) {
         container.innerHTML = items.map(tx => `
-          <div class="bg-white rounded-xl p-3 flex items-center justify-between">
-            <div class="flex items-center gap-2.5">
+          <div class="bg-white rounded-xl p-3 border border-slate-200 flex items-center justify-between">
+            <div class="flex items-center gap-2.5 min-w-0">
               ${UI.renderActionBadge(tx.action)}
               <div class="min-w-0">
                 <p class="text-sm font-semibold text-gray-800 leading-tight truncate">${tx.item_name || tx.item_code}</p>
@@ -174,6 +192,31 @@
         `).join('');
       } else {
         container.innerHTML = '<p class="text-sm text-gray-400 text-center py-4">ยังไม่มีรายการ</p>';
+      }
+
+      // Compute Top-5 withdrawn/assigned items
+      const chartEl = document.getElementById('top-items-chart');
+      const counts = {};
+      allTx.filter(t => t.action === 'withdraw' || t.action === 'assign').forEach(t => {
+        const key = t.item_name || t.item_code;
+        counts[key] = (counts[key] || 0) + (Math.abs(Number(t.qty_change)) || 1);
+      });
+      const top5 = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 5);
+      if (top5.length === 0) {
+        chartEl.innerHTML = '<p class="text-slate-400 text-center py-2">ยังไม่มีสถิติการเบิก</p>';
+      } else {
+        const max = top5[0][1] || 1;
+        chartEl.innerHTML = top5.map(([name, val]) => `
+          <div>
+            <div class="flex justify-between mb-1">
+              <span class="font-semibold text-slate-700 truncate pr-2">${name}</span>
+              <span class="font-bold text-primary flex-shrink-0">${UI.formatNumber(val)}</span>
+            </div>
+            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full rounded-full bg-gradient-to-r from-orange-400 to-orange-600" style="width:${Math.max(8, Math.round((val / max) * 100))}%"></div>
+            </div>
+          </div>
+        `).join('');
       }
     })();
   </script>

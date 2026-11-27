@@ -352,5 +352,28 @@ const UI = {
 
     // Init Lucide Icons
     if (window.lucide) lucide.createIcons();
+
+    // Register PWA Service Worker
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+  },
+
+  // ════════════════════════════════════════
+  // POS Beep Sound (Web Audio API)
+  // ════════════════════════════════════════
+  playBeep(ok = true) {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = ok ? 'sine' : 'sawtooth';
+      osc.frequency.value = ok ? 1050 : 280;
+      gain.gain.value = 0.08;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      setTimeout(() => { osc.stop(); ctx.close(); }, ok ? 90 : 180);
+    } catch (e) {}
   },
 };

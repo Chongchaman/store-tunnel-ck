@@ -4,7 +4,7 @@
 // ============================================================
 
 const _READ_ACTIONS  = ['list_items','get_item','get_alerts','get_dashboard_summary','get_settings','list_workers'];
-const _WRITE_ACTIONS = ['add_item','update_item','delete_item','withdraw','return_rental','restock','assign_asset'];
+const _WRITE_ACTIONS = ['add_item','update_item','delete_item','withdraw','withdraw_batch','return_rental','restock','assign_asset'];
 const _CACHE_TTL_MS  = 10 * 1000; // 10 วินาที (Cloudflare D1 ตอบสนองไวมาก)
 
 function _cacheKey(action, payload) {
@@ -60,6 +60,10 @@ const API = {
       clearTimeout(tid);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const result = await res.json();
+      if (!result.ok && result.error === 'Unauthorized or token expired' && !location.pathname.endsWith('index.html')) {
+        if (window.Auth) Auth.logout();
+        return result;
+      }
 
       // เก็บ cache สำหรับ read
       if (_READ_ACTIONS.includes(action) && result.ok) {
