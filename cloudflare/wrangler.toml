@@ -1,0 +1,8 @@
+name = "store-tunnel-ck-api"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "store-tunnel-ck-db"
+database_id = "a25d76c0-0905-4111-aa77-ed461700ece3"

@@ -4,7 +4,7 @@
 
 const CONFIG = {
   // ── Google Apps Script URL (เปลี่ยนหลัง Deploy) ──
-  API_URL: 'https://store-tunnel-ck-api-532449752170.asia-southeast1.run.app/api',
+  API_URL: 'https://store-tunnel-ck-api.sitthidet-ben.workers.dev/api',
 
   // ── ข้อมูลไซต์ ──
   APP_NAME: 'STORE TUNNEL CK',
