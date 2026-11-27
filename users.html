@@ -184,11 +184,46 @@
     }
 
     async function deleteUser(userId, username) {
-      UI.showModal('ลบผู้ใช้ถาวร', `ต้องการลบ @${username} ออกจากระบบถาวรหรือไม่?`, async () => {
-        const res = await API.deleteUser(userId);
-        if (res.ok) { UI.showToast('ลบผู้ใช้สำเร็จ', 'success'); loadUsers(); }
-        else UI.showToast(res.error || 'ลบไม่สำเร็จ', 'error');
-      }, 'ลบถาวร');
+      document.querySelectorAll('.stc-modal-overlay').forEach(m => m.remove());
+      const overlay = document.createElement('div');
+      overlay.className = 'stc-modal-overlay';
+      overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px';
+      overlay.innerHTML = `
+        <div style="background:#fff;border-radius:16px;padding:24px;max-width:360px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,0.2)">
+          <h3 style="margin:0 0 8px;font-size:18px;font-weight:700;color:#DC2626">ลบผู้ใช้ถาวร</h3>
+          <p style="margin:0 0 14px;font-size:13.5px;color:#475569;line-height:1.5">
+            ต้องการลบ <strong>@${username}</strong> ออกจากระบบถาวรหรือไม่? กรุณากรอกรหัสผ่านของคุณเพื่อยืนยัน:
+          </p>
+          <input type="password" id="del-admin-pw" class="form-input" placeholder="กรอกรหัสผ่าน Admin ของคุณ" autocomplete="current-password" style="margin-bottom:16px">
+          <div style="display:flex;gap:10px;justify-content:flex-end">
+            <button type="button" class="btn btn-secondary" id="del-cancel-btn">ยกเลิก</button>
+            <button type="button" class="btn btn-danger" id="del-confirm-btn">ยืนยันลบถาวร</button>
+          </div>
+        </div>`;
+      document.body.appendChild(overlay);
+      const pwInput = overlay.querySelector('#del-admin-pw');
+      pwInput.focus();
+      overlay.querySelector('#del-cancel-btn').onclick = () => overlay.remove();
+      overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
+
+      const confirmBtn = overlay.querySelector('#del-confirm-btn');
+      const runDelete = async () => {
+        const pw = pwInput.value;
+        if (!pw) { UI.showToast('กรุณากรอกรหัสผ่านยืนยัน', 'warning'); pwInput.focus(); return; }
+        UI.setBtnLoading(confirmBtn, true);
+        const res = await API.deleteUser(userId, pw);
+        UI.setBtnLoading(confirmBtn, false);
+        if (res.ok) {
+          overlay.remove();
+          UI.showToast('ลบผู้ใช้สำเร็จ', 'success');
+          loadUsers();
+        } else {
+          UI.showToast(res.error || 'ลบไม่สำเร็จ', 'error');
+          pwInput.select();
+        }
+      };
+      confirmBtn.onclick = runDelete;
+      pwInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); runDelete(); } });
     }
 
     UI.initPage('profile');

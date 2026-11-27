@@ -117,7 +117,7 @@ const API = {
   listUsers()                    { return this.call('list_users', {}); },
   addUser(d)                     { return this.call('add_user', d); },
   updateUser(id, d)              { return this.call('update_user', { user_id: id, ...d }); },
-  deleteUser(id)                 { return this.call('delete_user', { user_id: id }); },
+  deleteUser(id, adminPassword)  { return this.call('delete_user', { user_id: id, admin_password: adminPassword }); },
   resetPassword(id, pw)          { return this.call('reset_password', { user_id: id, new_password: pw }); },
   getSettings()                  { return this.call('get_settings', {}); },
   updateSettings(s)              { return this.call('update_settings', s); },

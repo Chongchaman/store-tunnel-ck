@@ -94,7 +94,7 @@ export default {
         case 'list_users':            return ok(await listUsers(db));
         case 'add_user':              return ok(await addUser(db, payload));
         case 'update_user':           return ok(await updateUser(db, payload));
-        case 'delete_user':           return ok(await deleteUserFn(db, payload.user_id, currentUser));
+        case 'delete_user':           return ok(await deleteUserFn(db, payload, currentUser));
         case 'get_settings':          return ok(await getSettings(db));
         case 'update_settings':       return ok(await updateSettings(db, payload));
         case 'list_workers':          return ok(await listWorkers(db));
@@ -414,10 +414,15 @@ async function updateUser(db, data) {
   return { success: true };
 }
 
-async function deleteUserFn(db, userId, currentUser) {
+async function deleteUserFn(db, { user_id, admin_password }, currentUser) {
   if (currentUser.role !== 'Admin') throw new Error('Permission denied');
-  if (String(currentUser.id) === String(userId)) throw new Error('ไม่สามารถลบบัญชีที่กำลังใช้งานอยู่ได้');
-  await db.prepare('DELETE FROM users WHERE id = ?').bind(String(userId)).run();
+  if (String(currentUser.id) === String(user_id)) throw new Error('ไม่สามารถลบบัญชีที่กำลังใช้งานอยู่ได้');
+  if (!admin_password) throw new Error('กรุณากรอกรหัสผ่านยืนยัน');
+  const admin = await db.prepare('SELECT password_hash FROM users WHERE id = ?').bind(currentUser.id).first();
+  if (!admin || admin.password_hash !== await hashPw(admin_password)) {
+    throw new Error('รหัสผ่านยืนยันไม่ถูกต้อง');
+  }
+  await db.prepare('DELETE FROM users WHERE id = ?').bind(String(user_id)).run();
   return { success: true };
 }
 
